@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fortune Infotech - Invoice Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .invoice-box {
+            font-family: 'Arial', sans-serif;
+            color: #333;
+            line-height: 1.4;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #invoice-preview, #invoice-preview * {
+                visibility: visible;
+            }
+            #invoice-preview {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- Login Section -->
+    <div id="login-section" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white p-8 rounded-xl shadow-lg border">
+            <h2 class="text-2xl font-bold text-center text-gray-700 mb-6">Fortune Infotech Login</h2>
+            <div>
+                <label for="username" class="block text-sm font-medium text-gray-600 mb-1">Username</label>
+                <input id="username" type="text" class="w-full p-3 border rounded-lg mb-4" placeholder="Enter username">
+            </div>
+            <div>
+                <label for="password" class="block text-sm font-medium text-gray-600 mb-1">Password</label>
+                <input id="password" type="password" class="w-full p-3 border rounded-lg mb-6" placeholder="Enter password">
+            </div>
+            <button id="login-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-300">Login</button>
+            <p id="error-message" class="text-red-500 text-center mt-4 hidden">Invalid username or password.</p>
+        </div>
+    </div>
+
+    <!-- App Section -->
+    <div id="app-section" class="hidden p-4 sm:p-6 lg:p-8">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Form Section -->
+            <div class="bg-white p-6 rounded-lg shadow-lg border">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">Invoice Details</h2>
+
+                <!-- Seller and Buyer Details -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2 text-gray-700">From (Seller)</h3>
+                        <input id="sellerName" type="text" placeholder="Seller Name" class="w-full p-2 border rounded mb-2 bg-gray-100" value="FORTUNE INFOTECH" readonly>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2 text-gray-700">To (Buyer)</h3>
+                        <div class="relative">
+                            <input id="buyerName" type="text" placeholder="Search for a buyer..." class="w-full p-2 border rounded mb-2">
+                             <div id="buyer-search-results" class="absolute z-10 w-full bg-white border rounded mt-1 hidden max-h-48 overflow-y-auto"></div>
+                        </div>
+                        <textarea id="buyerAddress" placeholder="Buyer Address" class="w-full p-2 border rounded mb-2 h-24"></textarea>
+                        <input id="buyerGstin" type="text" placeholder="GSTIN/UIN" class="w-full p-2 border rounded">
+                        <input id="buyerUdyamNo" type="text" placeholder="Buyer Udyam No." class="w-full p-2 border rounded mt-2">
+                        <input id="buyerUdyamType" type="text" placeholder="Buyer Udyam Type" class="w-full p-2 border rounded mt-2">
+                    </div>
+                </div>
+
+                <!-- Invoice Meta Details -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label for="invoiceNo" class="block text-sm font-medium text-gray-600">Invoice No.</label>
+                        <input id="invoiceNo" type="text" class="w-full p-2 border rounded" value="">
+                    </div>
+                    <div>
+                        <label for="invoiceDate" class="block text-sm font-medium text-gray-600">Dated</label>
+                        <input id="invoiceDate" type="date" class="w-full p-2 border rounded">
+                    </div>
+                     <div>
+                        <label for="placeOfSupply" class="block text-sm font-medium text-gray-600">Place of Supply</label>
+                        <input id="placeOfSupply" type="text" class="w-full p-2 border rounded" value="">
+                    </div>
+                    <div>
+                        <label for="destination" class="block text-sm font-medium text-gray-600">Destination</label>
+                        <input id="destination" type="text" class="w-full p-2 border rounded" value="">
+                    </div>
+                </div>
+
+                <!-- Items Table -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-2 text-gray-700">Items</h3>
+                    <div id="items-container" class="space-y-4">
+                        <!-- Item Row Template -->
+                    </div>
+                    <button id="add-item-btn" class="mt-4 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded transition duration-300">
+                        Add Item
+                    </button>
+                </div>
+                
+                <div class="flex justify-end items-center mt-8 space-x-4">
+                    <button id="clear-form-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-lg text-lg transition duration-300">
+                        Clear Form
+                    </button>
+                    <button id="download-pdf-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-lg text-lg transition duration-300">
+                        Download PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Invoice Preview Section -->
+            <div class="bg-white rounded-lg shadow-lg border overflow-x-auto">
+                 <div id="invoice-preview" class="p-6 invoice-box w-full max-w-[210mm] min-h-[297mm] mx-auto">
+                    <!-- Header Image -->
+                    <img src="companyHeader.png" alt="Fortune Infotech Header" class="w-full h-auto mb-4" onerror="this.style.display='none'">
+                    
+                    <!-- New Header Structure -->
+                    <div class="border-2 border-black text-xs mb-4">
+                        <!-- Top Row: Title -->
+                        <div class="flex font-bold text-center border-b-2 border-black">
+                             <div class="w-full flex items-center justify-between p-1">
+                                 <h2 class="text-base flex-grow text-center">TAX INVOICE</h2>
+                                 <p class="text-right">ORIGINAL | DUPLICATE | TRIPLICATE</p>
+                             </div>
+                        </div>
+
+                        <!-- Main Content Row -->
+                        <div class="flex">
+                            <!-- Left Column: Seller & Buyer -->
+                            <div class="w-1/2 border-r-2 border-black">
+                                <!-- Seller Details -->
+                                <div class="p-1 border-b-2 border-black min-h-[100px]">
+                                    <p class="font-bold">FORTUNE INFOTECH</p>
+                                    <p>A-206, Sai Residency, Koparli Road, Chhiri</p>
+                                    <p>Vapi - 396191</p>
+                                    <p><strong>GSTIN/UIN :</strong> 24CEAPS9553N1ZU</p>
+                                    <p><strong>State Name :</strong> Gujarat, <strong>Code :</strong> 24</p>
+                                    <p><strong>MSME/Udyam No. :</strong> UDYAM-GJ-25-0017743 <strong>MSME/Type:</strong> MICRO</p>
+                                </div>
+                                <!-- Buyer Details -->
+                                <div class="p-1 min-h-[120px]">
+                                    <p class="font-bold">Buyer</p>
+                                    <p id="preview-buyerName" class="font-bold"></p>
+                                    <p id="preview-buyerAddress" class="whitespace-pre-line"></p>
+                                    <p><strong>GSTIN/UIN :</strong> <span id="preview-buyerGstin"></span></p>
+                                    <p><strong>State :</strong> <span id="preview-placeOfSupply"></span></p>
+                                    <p><strong>Place of Supply :</strong> <span id="preview-placeOfSupply-2"></span></p>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Invoice & Order -->
+                            <div class="w-1/2">
+                                <!-- Invoice Details -->
+                                <div class="p-1 border-b-2 border-black">
+                                    <div class="flex"><p class="w-2/5 font-bold">Invoice No.</p><p class="w-3/5">: <span id="preview-invoiceNo"></span></p></div>
+                                    <div class="flex"><p class="w-2/5 font-bold">Delivery Note</p><p class="w-3/5">: </p></div>
+                                    <div class="flex"><p class="w-2/5 font-bold">Despatch through</p><p class="w-3/5">: By Hand</p></div>
+                                </div>
+                                <!-- Dated Details -->
+                                <div class="p-1 border-b-2 border-black">
+                                     <div class="flex"><p class="w-2/5 font-bold">Dated</p><p class="w-3/5">: <span id="preview-invoiceDate"></span></p></div>
+                                     <div class="flex"><p class="w-2/5 font-bold">Mode/Terms of Payment</p><p class="w-3/5">: </p></div>
+                                     <div class="flex"><p class="w-2/5 font-bold">Destination</p><p class="w-3/5">: <span id="preview-destination"></span></p></div>
+                                </div>
+                                <!-- Buyer Order Details -->
+                                <div class="p-1 border-b-2 border-black">
+                                     <div class="flex"><p class="w-2/5 font-bold">Buyer's Order No.</p><p class="w-3/5">: Telephonic</p></div>
+                                     <div class="flex"><p class="w-2/5 font-bold">Dated</p><p class="w-3/5">: <span id="preview-orderDate"></span></p></div>
+                                </div>
+                                <!-- Buyer Udyam Details -->
+                                <div class="p-1">
+                                    <p class="font-bold text-center">Buyer's UDYAM REGISTRATION NUMBER & TYPE</p>
+                                    <p><strong>MSME/Udyam No.:</strong> <span id="preview-buyerUdyamNo"></span></p>
+                                    <p><strong>MSME/Udyam Type:</strong> <span id="preview-buyerUdyamType"></span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Items Table -->
+                    <table class="w-full text-xs mt-4 border-collapse border-2 border-black">
+                        <thead>
+                            <tr class="border-b-2 border-black">
+                                <th class="p-1 text-left font-bold border-black border-r-2">Sr. No.</th>
+                                <th class="p-1 text-left font-bold border-black border-r-2 w-1/2">Description</th>
+                                <th class="p-1 text-left font-bold border-black border-r-2">HSN/SAC</th>
+                                <th class="p-1 text-center font-bold border-black border-r-2">GST Rate</th>
+                                <th class="p-1 text-center font-bold border-black border-r-2">Quantity</th>
+                                <th class="p-1 text-right font-bold border-black border-r-2">Rate</th>
+                                <th class="p-1 text-right font-bold">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="preview-items-body">
+                            <!-- Items will be injected here -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-t-2 border-black">
+                                <td colspan="6" class="p-1 text-right font-bold border-r-2 border-black">Subtotal</td>
+                                <td id="preview-subtotal" class="p-1 text-right">0.00</td>
+                            </tr>
+                            <tr>
+                                <td colspan="6" class="p-1 text-right font-bold border-r-2 border-black">Output IGST</td>
+                                <td id="preview-gst" class="p-1 text-right">0.00</td>
+                            </tr>
+                             <tr>
+                                <td colspan="6" class="p-1 text-right font-bold border-r-2 border-black">Round off</td>
+                                <td id="preview-roundoff" class="p-1 text-right">0.00</td>
+                            </tr>
+                            <tr class="border-t-2 border-b-2 border-black font-bold">
+                                <td colspan="6" class="p-1 text-right border-r-2 border-black">Total</td>
+                                <td id="preview-total" class="p-1 text-right">0.00</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <!-- Footer -->
+                    <div class="border-2 border-black border-t-0 p-1 text-xs">
+                        <div class="flex justify-between items-end">
+                            <p><strong>Amount Chargeable (in words):</strong> <span id="amount-in-words" class="font-bold"></span></p>
+                            <p>E. & O. E</p>
+                        </div>
+                    </div>
+                    <div class="flex text-xs border-2 border-black border-t-0">
+                        <div class="w-2/5 p-1">
+                            <p><strong>Company's PAN :</strong> CEAPS9553N</p>
+                            <p class="font-bold mt-2">Declaration</p>
+                            <p>We Declare that this invoice show the actual price of the goods described and that all particulars are true and correct.</p>
+                            <p class="mt-2"><strong>Gpay No. 9925590754</strong></p>
+                        </div>
+                        <div class="w-1/5 p-1 border-l-2 border-r-2 border-black text-center flex flex-col justify-center items-center">
+                              <img src="qr.png" alt="QR Code" class="w-20 h-20 mx-auto" onerror="this.style.display='none'">
+                              <p>Scan to pay</p>
+                        </div>
+                        <div class="w-2/5 p-1">
+                            <p class="font-bold">Company's Bank Details</p>
+                            <p><strong>Bank Name:</strong> IDBI BANK</p>
+                            <p><strong>A/C No.:</strong> 0646102000023135</p>
+                            <p><strong>Branch & IFSC Code:</strong> VAPI & IBKL0000646</p>
+                            <div class="text-right mt-4">
+                                <p class="font-bold">For FORTUNE INFOTECH</p>
+                                <div class="mt-16">
+                                    <p class="pt-1">Authorised Signatory</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                     <div class="text-center text-xs mt-4">
+                         <p>SUBJECT TO VAPI JURISDICTION</p>
+                         <p>This is a Computer Generated Invoice</p>
+                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- DATABASES ---
+            const products = [
+                { id: 1, description: '12-A Toner Powder', hsn: '37079090', gst: 18, rate: 0 },
+                { id: 2, description: '88-A Toner Powder', hsn: '37079090', gst: 18, rate: 0 },
+                { id: 3, description: 'Annual Maintenance Contract Charges', hsn: '9987', gst: 18, rate: 0 },
+                { id: 4, description: 'Epson T7741 (C13T774198) BLK INK BOTTEL', hsn: '32151190', gst: 18, rate: 0 },
+                { id: 5, description: 'Epson T6641 (C13T664198)BLK INK BOTTEL', hsn: '32151990', gst: 18, rate: 0 },
+                { id: 6, description: 'Hard Disk Drive', hsn: '84717020', gst: 18, rate: 0 },
+                { id: 7, description: 'I-Ball Wintop Combo', hsn: '84716090', gst: 18, rate: 0 },
+                { id: 8, description: 'Installation & Services', hsn: '9987', gst: 18, rate: 0 },
+                { id: 9, description: 'Keyboard/Mouse', hsn: '84716090', gst: 18, rate: 0 },
+                { id: 10, description: 'Lan Cable', hsn: '85444900', gst: 18, rate: 0 },
+                { id: 11, description: 'LED Screen', hsn: '8528', gst: 18, rate: 0 },
+                { id: 12, description: 'Mouse', hsn: '8471', gst: 18, rate: 0 },
+                { id: 13, description: 'PCR Roller', hsn: '8443', gst: 18, rate: 0 },
+                { id: 14, description: 'Printer', hsn: '84433970', gst: 18, rate: 0 },
+                { id: 15, description: 'Quick Heal Antivirus', hsn: '8523', gst: 18, rate: 0 },
+                { id: 16, description: 'Repairing', hsn: '9987', gst: 18, rate: 0 },
+                { id: 17, description: 'Repairing & Services', hsn: '9987', gst: 18, rate: 0 },
+                { id: 18, description: 'Router', hsn: '85176930', gst: 18, rate: 0 },
+                { id: 19, description: 'SMPS', hsn: '8504', gst: 18, rate: 0 },
+                { id: 20, description: 'Speaker', hsn: '8518', gst: 18, rate: 0 },
+                { id: 21, description: 'Tally Software Service - Silver', hsn: '998313', gst: 18, rate: 0 },
+                { id: 22, description: 'Tally Software Service - Gold', hsn: '998313', gst: 18, rate: 0 },
+                { id: 23, description: 'Tally Software Service - Auditor', hsn: '998313', gst: 18, rate: 0 },
+                { id: 24, description: 'Toner Blad', hsn: '84439959', gst: 18, rate: 0 },
+                { id: 25, description: 'UPS', hsn: '8504', gst: 18, rate: 0 },
+                { id: 26, description: 'UPS Battery', hsn: '5708', gst: 28, rate: 0 },
+                { id: 27, description: 'D-Link Cat-6 Lan Cable', hsn: '85444900', gst: 18, rate: 0 },
+                { id: 28, description: 'Scanner', hsn: '8471', gst: 18, rate: 0 },
+                { id: 29, description: 'Ram', hsn: '8473', gst: 18, rate: 0 },
+                { id: 30, description: 'Wifi Network Adapter', hsn: '85176990', gst: 18, rate: 0 },
+                { id: 31, description: 'Switch/Hub', hsn: '8517', gst: 18, rate: 0 },
+                { id: 32, description: 'Toner Drum', hsn: '84439959', gst: 18, rate: 0 },
+                { id: 33, description: 'Tally.ERP9 Silver', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 34, description: 'Wifi USB Adaptor', hsn: '84733099', gst: 18, rate: 0 },
+                { id: 35, description: 'USB to MINI5 Cable', hsn: '8544', gst: 18, rate: 0 },
+                { id: 36, description: 'RJ-45 Connector', hsn: '8536', gst: 18, rate: 0 },
+                { id: 37, description: 'Bitdefender TS 1U 1YR Multidevices +2U', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 38, description: 'Ribbon Mask', hsn: '8443', gst: 18, rate: 0 },
+                { id: 39, description: 'Anti Virus', hsn: '8523', gst: 18, rate: 0 },
+                { id: 40, description: 'Laptop Battery', hsn: '8507', gst: 18, rate: 0 },
+                { id: 41, description: 'Cabinet', hsn: '84733099', gst: 18, rate: 0 },
+                { id: 42, description: 'Mouse Pad', hsn: '3926', gst: 18, rate: 0 },
+                { id: 43, description: 'Mother Board', hsn: '8473', gst: 18, rate: 0 },
+                { id: 44, description: 'Keyboard', hsn: '84716040', gst: 18, rate: 0 },
+                { id: 45, description: 'Toner Cartdrige', hsn: '8443', gst: 18, rate: 0 },
+                { id: 46, description: 'USB PCI CARD', hsn: '8543', gst: 18, rate: 0 },
+                { id: 47, description: 'Headphone', hsn: '8518', gst: 18, rate: 0 },
+                { id: 48, description: 'Epson 003 T00V1 (C13T00V198) Black', hsn: '32151190', gst: 18, rate: 0 },
+                { id: 49, description: 'Epson 003 T00V2 (C13T00V298) CYAN', hsn: '32151190', gst: 18, rate: 0 },
+                { id: 50, description: 'Epson 003 T00V3 (C13T00V398) MAGENTA', hsn: '32151190', gst: 18, rate: 0 },
+                { id: 51, description: 'Epson 003 T00V4 (C13T00V498) YELLOW', hsn: '32151190', gst: 18, rate: 0 },
+                { id: 52, description: 'FX 2175 Control Panel', hsn: '84439959', gst: 18, rate: 0 },
+                { id: 53, description: 'Laptop Adapter', hsn: '8504', gst: 18, rate: 0 },
+                { id: 54, description: 'USB to Lan', hsn: '8473', gst: 18, rate: 0 },
+                { id: 55, description: 'EPSON L3110 PRINTER', hsn: '84433250', gst: 18, rate: 0 },
+                { id: 56, description: 'Artis Powersafe 1000ECO UPS', hsn: '8504', gst: 18, rate: 0 },
+                { id: 57, description: 'LG 19M38AB-BB 18.5" LED', hsn: '8528', gst: 18, rate: 0 },
+                { id: 58, description: 'DELL KB216 USB KEYBOARD', hsn: '8471', gst: 18, rate: 0 },
+                { id: 59, description: 'DELL MS116 MOUSE', hsn: '8471', gst: 18, rate: 0 },
+                { id: 60, description: 'EPSON T6642 (C13T664298)CYAN', hsn: '32151990', gst: 18, rate: 0 },
+                { id: 61, description: 'EPSON T6643 (C13T664298)MAGENTA INK BOTTEL', hsn: '32151990', gst: 18, rate: 0 },
+                { id: 62, description: 'EPSON T6644 (C13T664298)YELLOW INK BOTTEL', hsn: '32151990', gst: 18, rate: 0 },
+                { id: 63, description: 'EPSON L3150 PRINTER', hsn: '84433100', gst: 18, rate: 0 },
+                { id: 64, description: 'LIVEGUARD 12LGE07 SMF BATTERY', hsn: '8507', gst: 28, rate: 0 },
+                { id: 65, description: 'CMOS BATTERY', hsn: '85068010', gst: 18, rate: 0 },
+                { id: 66, description: 'HYNIX 4GB DDR4 RAM', hsn: '8471', gst: 18, rate: 0 },
+                { id: 67, description: 'ARTIS MINI BLUE-BLACK SPEAKER', hsn: '8518', gst: 18, rate: 0 },
+                { id: 68, description: 'WD 240GB SSD GREEN NEW', hsn: '8523', gst: 18, rate: 0 },
+                { id: 69, description: 'SSD BRACKET', hsn: '8473', gst: 18, rate: 0 },
+                { id: 70, description: 'QH 1U TS Renew 3YRS', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 71, description: 'ARTIS VIP 400C PLUS SMPS', hsn: '8504', gst: 18, rate: 0 },
+                { id: 72, description: 'WD 1TB ELEMENT HDD USB 3.0', hsn: '84717020', gst: 18, rate: 0 },
+                { id: 73, description: 'HOC 168 HDD COVER', hsn: '8473', gst: 18, rate: 0 },
+                { id: 74, description: 'System Date as Current Date', hsn: '997331', gst: 18, rate: 0 },
+                { id: 75, description: 'HONEYWELL MOMENTUM USB 3.0 HUB', hsn: '8473', gst: 18, rate: 0 },
+                { id: 76, description: 'SEAGATE 2TB EXPANSION USB HDD', hsn: '84717020', gst: 18, rate: 0 },
+                { id: 77, description: 'AMC', hsn: '9987', gst: 18, rate: 0 },
+                { id: 78, description: 'TP-LINK AC1200 ARCHER C6 W/L MI-MIMO GIGABIT ROUTER', hsn: '85176930', gst: 18, rate: 0 },
+                { id: 79, description: 'INTEL I3 10100F 3.6GHz CPU', hsn: '84733010', gst: 18, rate: 0 },
+                { id: 80, description: 'MSI H410M PRO VH MOTHERBOARD', hsn: '847330', gst: 18, rate: 0 },
+                { id: 81, description: 'ADATA 8GB DDR4 2666MHZ RAM', hsn: '847330', gst: 18, rate: 0 },
+                { id: 82, description: 'WD 1TB SATA HDD', hsn: '84717020', gst: 18, rate: 0 },
+                { id: 83, description: 'ARTIS VIP X200 GAMING CANBINET', hsn: '84733099', gst: 18, rate: 0 },
+                { id: 84, description: 'ARTIS VIP 400R PLUS SMPS', hsn: '85044090', gst: 18, rate: 0 },
+                { id: 85, description: 'MSI GT710 2GB DDR3 PCI EXPRESS', hsn: '847330', gst: 18, rate: 0 },
+                { id: 86, description: 'ARTIS POWERSAFE 600VA UPS', hsn: '85044090', gst: 18, rate: 0 },
+                { id: 87, description: 'ARTIS BE310M BLUET00TH EARPHONE BLK', hsn: '85183000', gst: 18, rate: 0 },
+                { id: 88, description: 'Prodot 12A Toner Powder', hsn: '37079090', gst: 18, rate: 0 },
+                { id: 89, description: 'QH 1U AV PRO RENEW 3YRS', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 90, description: 'ADATA 120GB SSD', hsn: '852351', gst: 18, rate: 0 },
+                { id: 91, description: 'LG 20M32H 20" LED', hsn: '85285200', gst: 18, rate: 0 },
+                { id: 92, description: 'TallyPrime Silver', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 93, description: 'EPSON L3250 PRINTER', hsn: '844331', gst: 18, rate: 0 },
+                { id: 94, description: 'RELICELL 12V 7AH BATTERY', hsn: '85072000', gst: 28, rate: 0 },
+                { id: 95, description: 'ZEBRONICS ZEB-V19HD 18.5"', hsn: '852852', gst: 18, rate: 0 },
+                { id: 96, description: 'EPSON L3210(C11CJ68506)INKJET PRINTER', hsn: '84433100', gst: 18, rate: 0 },
+                { id: 97, description: 'HP MFP136W LASERJET PRINTER', hsn: '84433100', gst: 18, rate: 0 },
+                { id: 98, description: 'D-Link DGS-1008A 8Port Giga Switch', hsn: '85176290', gst: 18, rate: 0 },
+                { id: 99, description: 'QH 1U IS 3YRS', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 100, description: 'I-BALL UPS 622 600VA UPS', hsn: '85044090', gst: 18, rate: 0 },
+                { id: 101, description: 'VISITING CHARGES', hsn: '9987', gst: 18, rate: 0 },
+                { id: 102, description: 'QH 1U AV PRO 3YRS', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 103, description: 'FRONTECH 12V 7.2Ah BATTERY', hsn: '85072000', gst: 28, rate: 0 },
+                { id: 104, description: 'PRINTER TEFLON', hsn: '39264049', gst: 18, rate: 0 },
+                { id: 105, description: 'ADATA 240GB SSD', hsn: '85235100', gst: 18, rate: 0 },
+                { id: 106, description: 'BIZ ANALYST MOBILE APP', hsn: '997331', gst: 18, rate: 0 },
+                { id: 107, description: 'ORICO UTK-U2 100MBPS USB LAN', hsn: '84733099', gst: 18, rate: 0 },
+                { id: 108, description: 'HOC 183 USB Wifi Dongle', hsn: '84733000', gst: 18, rate: 0 },
+                { id: 109, description: 'SANDISK 32GB CRUZER FORCE PENDRIVE', hsn: '85235100', gst: 18, rate: 0 },
+                { id: 110, description: 'I3 4th Gen CPU 1YR', hsn: '84733010', gst: 18, rate: 0 },
+                { id: 111, description: 'AVER-TEK 256GB SSD', hsn: '85235100', gst: 18, rate: 0 },
+                { id: 112, description: 'SAMSUNG 4GB DD3L 1600 DESKTOP RAM', hsn: '847330', gst: 18, rate: 0 },
+                { id: 113, description: 'BAREBONE 4TH GEN DELL', hsn: '847130', gst: 18, rate: 0 },
+                { id: 114, description: 'TVS CHAMP EXECUTIVE MM COMBO', hsn: '84716040', gst: 18, rate: 0 },
+                { id: 115, description: 'LG 19M38AB-BB 18.5" LED', hsn: '85285200', gst: 18, rate: 0 },
+                { id: 116, description: 'Magnet Roller', hsn: '8443', gst: 18, rate: 0 },
+                { id: 117, description: 'QH 10U TS 3YRS RENEW', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 118, description: 'QH 1U AV PRO 1YR', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 119, description: 'ZEBRONICS ZEB H61M2 MBD', hsn: '84733020', gst: 18, rate: 0 },
+                { id: 120, description: 'ADATA 4GB DDR3 1600 RAM', hsn: '847330', gst: 18, rate: 0 },
+                { id: 121, description: 'EVM 256 GB SSD', hsn: '85235100', gst: 18, rate: 0 },
+                { id: 122, description: 'BAREBONE 4TH GEN LENOVO', hsn: '847130', gst: 18, rate: 0 },
+                { id: 123, description: 'HP 15S-FQ5112TU(I5-12TH/16GB/512GB/15.6"/W11)NB', hsn: '84713010', gst: 18, rate: 0 },
+                { id: 124, description: 'HP CARRY CASE', hsn: '42029200', gst: 18, rate: 0 },
+                { id: 125, description: 'PRESSURE ROLLER', hsn: '84439940', gst: 18, rate: 0 },
+                { id: 126, description: 'PRESSURE ROLLER BUSH', hsn: '84439940', gst: 18, rate: 0 },
+                { id: 127, description: 'QH 5U TS 3YRS', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 128, description: 'QH 1U TS 1YR', hsn: '85238020', gst: 18, rate: 0 },
+                { id: 129, description: 'HONEWELL MOXIE V500 SOUNDBAR HC000255', hsn: '85182190', gst: 18, rate: 0 }
+            ];
+            const buyers = [
+                { id: 1, name: 'ABHAY SECURITY & ALLIED SERVICES', address: 'City-Center C/102 Vapi-Silvasa Road,Pin-396195', gstin: '24ABEPR8779E1Z8', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 2, name: 'Accurate Security Systems', address: 'Plot No. C7/10/1, Shop No.104, 1st Floor', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 3, name: 'Action International', address: '36/1 (6) (Part), Ground Floor,', gstin: '', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 4, name: 'A.K. ENGINEERS', address: 'Plot No.316/D, Shop No.126,', gstin: '24BMLPS6139N1ZB', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 5, name: 'AMIT ROAD CARRIERS', address: '108, 1st Floor,Hakim ji super market,Behind Hotel Plaza, GIDC Vapi-396195', gstin: '24AGDPC1751B1ZA', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 6, name: 'API INDUSTRIAL COROPRATION', address: '36/1(6) & (2) Ringanwada,', gstin: '26AAAFA9014G1ZU', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 7, name: 'ASHISH STORE', address: 'Opp. Municipal Market.Daman-396210', gstin: '26AFGPM0307P1Z2', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 8, name: 'ATLANTA INTERNATIONAL', address: '26, Somnath Co-Op. Indl. Soc. Ltd', gstin: '26AABFA2696R1ZW', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 9, name: 'AUGUSTYA INDUSTRIES', address: '83/1, Daman Industries Estate,', gstin: '26AAZFA8470D1Z1', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 10, name: 'AUTO TUF SAFETY GLASS', address: 'Plot No.57, (1) 3a & 3b Dunetha,', gstin: '26AAJFA8986C1Z6', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 11, name: 'BALAJI PACKAGING INDUSTRIES', address: 'Plot No.26, Gala No.03, Somnath', gstin: '26CQZPP7112B1ZL', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 12, name: 'BINNOOR ENGINEERS & CONSULTANTS', address: 'Vapi', gstin: '24AAKFB6870B1ZN', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 13, name: 'BLUE LINE STATIONERY PRODUCTS', address: 'Plot No.3712, 4th Phase GIDC,', gstin: '24AKGPK2963C2ZF', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 14, name: 'Chitra Industries', address: 'Plot No. 778/4/B, 40Shed Area', gstin: '24AAHFC9778N1ZN', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 15, name: 'DADRA POLYPLAST INDUSTRIES', address: 'Plot No.372/4/10 Hingraj Industrial Estate,Atiyawad Balitha, Check Post Hingraj Mata Mandir Road,', gstin: '26AHSPP5727E1ZY', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 16, name: 'ESSAR FERRO ALLOYS COMPANY', address: 'Plot No. 97/4 & 97/5, Daman Industrial Estate,Village kadaiya Daman-396210', gstin: '26AAAFE2073P1ZA', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 17, name: 'GURUKRUPA PACKAGING INDUSTRIES', address: 'Plot No.22, S.No.690/12,Golden Industrial Estate,', gstin: '26AATFG2227N1ZX', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 18, name: 'INDUSTRIAL PACKERS', address: 'Plot No. 700/1+2 A&B, 40 Shed Area,', gstin: '24AKQPP2515B1ZF', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 19, name: 'JAINSON CABINET ACCESSORIES', address: 'A2/23, GDDIDC, Opp. Somnath Temple', gstin: '26AELPJ9204J1ZA', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 20, name: 'KAMAL ELECTRICALS', address: 'Shop No.2, Belwo Shivom Cinema,', gstin: '26AEQPS7245M1ZL', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 21, name: 'MAHESH PACKAGING', address: 'Survey No.425/1/2/3/48, Plot No.48Daman Ganga Industrial Park', gstin: '24ACZPC9567B1ZA', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 22, name: 'MANZOOR BHAI', address: 'Dungri Faliya', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 23, name: 'MARTHOMA ENGLISH SCHOOL', address: 'Chala Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 24, name: 'MEDI CARRIER PVT LTD.', address: 'GIDC Vapi', gstin: '24AACCM0862F1ZU', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 25, name: 'NATIONAL COLOUR HOUSE', address: 'Vapi', gstin: '24ACSPM1464E1ZL', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 26, name: 'NEW INDIA TRANSLINE PVT. LTD.', address: '165 B-1, Opp.Dadra Paper Mill,', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 27, name: 'N.K. POLYMERS & ADDITIVES MFG. CO.', address: '372/2, Ringanwada, Somnath', gstin: '26AAMFN6992N1Z9', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 28, name: 'POLYCOM ASSOCIATES', address: 'Plot No. 26, G.D.D.I.D.C.,', gstin: '26AADFP8097K1ZM', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 29, name: 'Polymer Thread Industries', address: 'Shed No. L-6022/4, Opp. Ramji Paper Mill,', gstin: '', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 30, name: 'RANG GRAPHICS', address: 'Vapi', gstin: '24ANNPP8543M1Z9', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 31, name: 'RISHI PACKAGING', address: 'Gala No.4, Building "B"', gstin: '26AAJFR4983L1ZH', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 32, name: 'ROYAL PACKAGING INDUSTRIES', address: 'Survey No. 35/3, Daman Industrial Estate,', gstin: '26AAOFR0221J1Z9', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 33, name: 'RP PLASTIC INDUSTRIES', address: '18/644, Agrawal Ind. Estate, Somnath', gstin: '26AAEFR1894H1ZZ', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 34, name: 'SANCHIT POLYMERS', address: '36/1 (2) & (3), Ringanwada,', gstin: '26AAAPG7110K1Z1', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 35, name: 'Shivam Maternity Home', address: 'B/h. Jeevandeep Hospital,', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 36, name: 'Shiv Chem', address: 'Plot No. 1407 3rd Phase,', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 37, name: 'Shreepad Packers', address: 'L-Type-5310/5, 4th Phase,', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 38, name: 'SHREE PUJA INDUSTRIES', address: '6A Somnath Industrial State', gstin: '26ABNPB4878R1ZS', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 39, name: 'Shree Puja Packaging', address: 'Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 40, name: 'SHREE SHUBHLAXMI OFFSET', address: 'A-202, Friend\'s Colony,', gstin: '24AIYPP7397M1ZY', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 41, name: 'SSPL Polymers Pvt. Ltd', address: 'Survey No. 115/1, Daman Industrial Estate,', gstin: '24AARCS7091R1Z9', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 42, name: 'SUNRISE FLEXO', address: 'Gala No. B/104-105,', gstin: '26AAMFS7088Q1Z1', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 43, name: 'VENKTESHWAR FILAMENTS PVT. LTD.', address: 'Plot No.1201/1, 3rd Phase, G.I.D.C., Vapi', gstin: '24AAACV8082A1ZL', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 44, name: 'A TO Z POLYMERS', address: 'Plot No.11, Somnath Co-Op. Indl. Society Ltd.Somnath Road, Dabhel', gstin: '26AAJFA7469G1Z6', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 45, name: 'VIMAL ENTERPRISES', address: 'Fact : 26/6, Somnath C-Op. Ind. Soc. Ltd.Somnath Road, Dabhel', gstin: '26AAFFV2987A1Z4', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 46, name: 'TUSVAR ENTERPRISES', address: 'Airport Road Daman', gstin: '26ANLPA4602Q1ZU', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 47, name: 'CROWN PACKAGING INDUSTRIES', address: 'B-12/13, Zero Tax Industrial Estate, Near Dadra Checkpost,', gstin: '26AADFC6761H1ZF', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 48, name: 'A R POLY PRINT', address: 'Survey No.732/ 1,736/4,5, Gala No. 4,Ground Floor, Avis Udyog Bhavan', gstin: '26AGDPM8430D1ZM', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 49, name: 'HOLY TRINITY SECONDARY & HIGHER SECONDARY SCHOOL', address: 'Anjali Park, DunethaDaman-396210', gstin: '', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 50, name: 'GANESH QUARRY', address: 'Dharampur', gstin: '24AAJFS9445G1ZW', placeOfSupply: 'Gujarat', destination: 'Dharampur', udyamNo: '', udyamType: '' },
+                { id: 51, name: 'SHREE VISHNUDEV TRADING', address: 'Near Telephone ExchangeKachi Gam Road-Vapi', gstin: '24ADRPC6688G1Z6', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 52, name: 'A1 COMMUNICATION', address: 'Dungri FaliyaVapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 53, name: 'INDIA VALVES & AUTOMATION', address: 'Shop No. B/26, Hakimji Super Market,Vapi', gstin: '24AADFI8390J1Z3', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 54, name: 'ST. THOMAS ENGLISH MEDIUM SCHOOL', address: 'Mar Thoma Mission Compound,Daman Road, Chala Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 55, name: 'YASHASWI PUMPS & COMPRESSORS PVT. LTD.', address: '303, 304 & A-1, Heena Avenue, G.I.D.C.,Char Rasta Vapi-396195', gstin: '24AAACY2499L1ZU', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 56, name: 'ANAM ENTERPRISES', address: 'B/126, Walidain, R.K. Desai, Colage RoadNear Old \'C\' Type, GIDC Vapi', gstin: '24ADRPV8942L1ZJ', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 57, name: 'PRAKASH SALES CORPORATION', address: 'Shop No.8 Raveshiya Complex, Near Sardar ChowkGIDC Vapi-396195', gstin: '24BUPPR2208P1Z2', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 58, name: 'ROSHAN PACKAGING', address: 'Gala No.38, Plot No.65, Sunita Textile Compound,Near Best Paper Mill GIDC Vapi', gstin: '24AUFPM5791H1ZD', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 59, name: 'SURAJ TRANSPORT COMPANY', address: 'Vapi GIDC,', gstin: '24AJOPM8250D2Z5', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 60, name: 'FAB STYLE', address: '7, Kemps Corner GIDC VapiNr. Gunjan Cinema, Below Surya Hospital', gstin: '24AADFF2830Q1ZB', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 61, name: 'DEVI SINGH JIVA', address: 'Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 62, name: 'YASH INDUSTRIES', address: 'Survey No.171/4, Plot No. 85,Panchal Udyog Nagar, Vill-Bhimpore, Daman-396210', gstin: '26AABFY8913B1Z9', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 63, name: 'SHIVALIK PLASTIC INDUSTRIES', address: 'Gala No.07, 107, 108, Glomore,Industries Estate, Near Blue Star,', gstin: '26ACKFS5991C1ZS', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 64, name: 'PACK WORLD INDUSTRIES', address: 'GIDC Vapi-396195Plot No. 4302/1 ,4th Phase', gstin: '24AANFP0602Q1Z1', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 65, name: 'PRAMOD BHATI', address: 'Daman', gstin: '', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 66, name: 'R A INDUSTRIES', address: 'Somnath Road Dabhel, Daman26, Somnath Co-Op Ind Soc,', gstin: '26AAYFR0357D1ZZ', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 67, name: 'SHUBH ENTERPRISE', address: 'Opp. Bai Ava Bai School, Near Amit Hospital3rd Floor, 306 Centerpoint,', gstin: '24BBOPM8822Q1ZT', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 68, name: 'SB FLEXOGRAPHIC PRODUCTS', address: 'G2, No-559/2,3&4, Somnath Road,Behind OIDC Wine Shop, Amalia Dabhel', gstin: '26AILPC2508A1ZY', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 69, name: 'SHIRISH PATEL & ASSOCIATES CONSULTANTS PVT. LTD.', address: 'Dabour Hosue, 3rd Floor,41-45 Nagindas Master Road Mumbai', gstin: '27AAACS9973M1ZJ', placeOfSupply: 'Maharashtra', destination: 'Mumbai', udyamNo: '', udyamType: '' },
+                { id: 70, name: 'Ashtavinayak Industries', address: 'Nagar, Bhimpor, Daman 396210Survey No. 174/1, Plot No. 37 Panchal Udyog', gstin: '26AAQFA9056N1ZP', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 71, name: 'Abhinav Electricals Industries', address: 'Plot No. 31, Survey No. 176/1, PanchalUdhyog Nagar, Bhimpore, Nani Daman 396210', gstin: '26AAHFA8603N1Z7', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 72, name: 'G PLAST', address: 'Sr. No.57/4 (13-C), Opp. Suzlone Energy, BhensloreVVillage Dunetha, Daman', gstin: '26ANMPG0765D1Z6', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 73, name: 'Patwari Brothers', address: 'G-2, Block-B, S.No 725/1&2, Saidham IndustrialComplex, Somnath, Dabhel, Daman 396210', gstin: '26ADBPP4116E1ZY', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 74, name: 'Precitech Laboratories Pvt. Ltd.', address: '1st Floor, Bhanujyot Complex, Plot No. C5/27,B/h. Panchratna Complex, Nr. GIDC Char Rasta,', gstin: '24AAHCP1824B1ZY', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 75, name: 'DHANLAXMI ELECTRICALS', address: 'Gala No.01, Plot No.29/5,Sidhhivinayak, Ind. Opp. Shah Pulp Paper', gstin: '24AVMPS6083J1ZY', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 76, name: 'VINYL PRODUCTS PRIVATE LIMITED', address: 'Sr.No. 36/1, 37/1 and 37/2,Ringanwada, Daman - 396210', gstin: '26AAICV6235F1Z8', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 77, name: 'MAA BHAVANI PLASTIC FAB', address: 'Home No.02, At, Bhavani FaliyaKoparli, Vapi Ta.Pardi, Dis. Valsad', gstin: '24BQTPP6681A1ZI', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 78, name: 'NIKHIL ENTERPRISES', address: 'Plot No.131/1/1, 1sr Floor Behind Adarsh Shopping CenterOpp. Bharat Weigh Bridgee VIA Char Rasta', gstin: '24CACPS7124P1Z9', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 79, name: 'SEETA POLYMERS', address: '2605/2/1, 3rd Phase,Near Sun Pharmaceuticals, GIDC. Vapi', gstin: '24ABFFS3551C1ZJ', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 80, name: 'OFFICE AUTOMATION EQUIPMENTS', address: '110, Patil Chamber,New Telephone Exchange Road, Vapi', gstin: '24ADYPK6578L1ZJ', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 81, name: 'SHAHUL MOVERS', address: '8C Param Industrieal Park,Opp. Indian Oil Pump Vapi Nasik Rod Karvad', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 82, name: 'JITENDRA YADAV', address: 'Chanod Colony, Near GurudwaraVapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 83, name: 'Al-IMRAN ICE FACTORY', address: 'Plot No.1004/2, AB 3rd Phase Area,GIDC Vapi-396 195', gstin: '24AAFFA3747B1ZZ', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 84, name: 'RISHI PACKAGING (UNIT-2)', address: 'Unit-2 Survey No.56/3, Plot No.16Silver Industrial Estate Bhimpore', gstin: '26AAJFR4983L1ZH', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 85, name: 'OP Ravikant Gupta', address: 'Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 86, name: 'Mahavir Polymer', address: 'Ground Floor, Sr No. 57/1, 11-A,Industrial Gala No.1, Dunetha, Daman 396210', gstin: '26ABLFM9213D1ZA', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 87, name: 'Umiya Acid and Chemicals Co', address: 'Plot No. 215, Near Moraji CircleOpp Vapi Care Pharma', gstin: '24AABFU0238K1ZC', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 88, name: 'LINET ENGINEERS LLP', address: 'Nr. Mahavir Nagar, GIDC Vapi,Tal.Vapi Dist. Valsad', gstin: '24AAHFL4334M1Z6', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 89, name: 'MAITRI PACKAGING', address: '1st Floor, Survey No. 171/4, Plot No.85,Panchal Udyog Nagar, Bhimpore, Nani Daman', gstin: '26GGIPP8831C1Z5', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 90, name: 'SYSTEM SOLUTIONS', address: '121, Heena Arcade,GIDC Char Rasta, Vapi', gstin: '24BHHPM3911M1Z8', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 91, name: 'TRIDENT RUBBER PVT LTD', address: '768/2, Somnath Road,Daman-396215.India.', gstin: '26AAACT8930H1Z8', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 92, name: 'LUX ELECTRICALS', address: 'Shop No. 16, Rajhans BuildingChar Rasta Vapi', gstin: '24AUHPB2575L1ZL', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 93, name: 'SHIVAM POLYPACK', address: '5094/20, J Type Road, Tanki Falia, Nr. Mataji Mandir,Vapi 396191', gstin: '24ENPPS4017D1ZY', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 94, name: 'M K VISION', address: 'G-11, Saga Casa, Near Times Squarfe,Daman Road, Chala Vapi-396191', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 95, name: 'KRISHNA POLYJUTE CORPORATION', address: '26, Somnath Co-Op. Indl. Scoc.ltd.Somnath Road, Dabhel, Daman', gstin: '26AAAPP7922J1ZI', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 96, name: 'PARSHVA LITE', address: '5th Floor, A Wing, 503, Hanirmal Tower,Opp. Station Road, Bhayander West, Thane', gstin: '27AMOPP4544J2ZG', placeOfSupply: 'Maharashtra', destination: 'Thane', udyamNo: '', udyamType: '' },
+                { id: 97, name: 'HONEST ENTERPRISE', address: 'Shop No.6, India House, Near RinganwadaPetrol Pump, Daman', gstin: '26AANFH7973C1Z2', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 98, name: 'Mr. PRAMOD BHATI', address: 'Daman', gstin: '', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 99, name: 'SOYAB KIRANA STORE', address: 'Daman', gstin: '26AASPL7755M1ZR', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 100, name: 'JUNED KHATRI', address: 'Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 101, name: 'ACCURATE MOBILE', address: 'Shop No.03, Plot No. C-7/10/1, Surya Hospital Road,Nr. A To Z Photo Frame, Below Health Zone Gym, GIDC Vapi', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 102, name: 'PADMAVATI CHEMICALS PVT. LTD', address: 'Plot No. 5001 IV PhaseG.I.D.C., Estate Vapi- 396 195', gstin: '24AAECP0783C1ZR', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 103, name: 'INDIA VALVES AND AUTOMATION', address: 'Plot No. 14A Power Ind. Area, Near Huseni Chok & Rly Station,Kothariya Solvent, Rajkot', gstin: '24AAJFI1868F1ZD', placeOfSupply: 'Gujarat', destination: 'Rajkot', udyamNo: '', udyamType: '' },
+                { id: 104, name: 'INDIA VALVES & AUTOMATION .', address: 'Shop No. GF-13, Ambica Shop And Service Soc.Nr. Mansi Honda Pratin Chokdi GIDC Ankleshwar', gstin: '24AAJFI1868F2ZC', placeOfSupply: 'Gujarat', destination: 'Ankleshwar', udyamNo: '', udyamType: '' },
+                { id: 105, name: 'ASLAM ANSARI MAHIRA OPTICAL', address: 'Daman', gstin: '', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 106, name: 'PH ENTERPRISES', address: 'LIG-1 -22/220, LIG-1, Gunjan Nr. Ambe Mata Mandir,GIDC, Vapi, Valsad, Gujarat 396195', gstin: '24AUJPR6340M1Z6', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 107, name: 'SACHIN INDUSTRIES', address: '644/18B, Agarwal Industrial Estate,Somnath Raod, Daman -396210', gstin: '26AAOFS8410J1ZT', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 108, name: 'PROTOLIGHTS PRIVATE LIMITED', address: '1st Floor Bld. No.257/10,Survey No. 257/1 to 257/18, Kachigam', gstin: '26AALCP9553F1Z0', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 109, name: 'YUG VIMAL DESAI', address: '603 Raj Avenue, Old Vapi Valsad Road,Nutan Nagar Vapi - 396191', gstin: '', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 110, name: 'MOTI FOOT WEAR', address: 'Nr. Bus Station Zanda Chowk, VapiValsad Pin 396191', gstin: '24AAIPW5268L1Z0', placeOfSupply: 'Gujarat', destination: 'Vapi', udyamNo: '', udyamType: '' },
+                { id: 111, name: 'PRIYA INDUSTRIES', address: 'Ground Floor, Plot Bo. F-1OIDC Udyog Nagar, Nani Daman,', gstin: '26AJLPJ0924A1ZP', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' },
+                { id: 112, name: 'GLOBAL PLAST', address: 'Plot No.23, Survey No.168Dabhel industrial C-op. Soc. Ltd', gstin: '26AAMFG5623K1Z4', placeOfSupply: 'Dadra & Nagar Haveli and Daman & Diu', destination: 'Daman', udyamNo: '', udyamType: '' }
+            ];
+
+            // Login Logic
+            const loginSection = document.getElementById('login-section');
+            const appSection = document.getElementById('app-section');
+            const loginBtn = document.getElementById('login-btn');
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const errorMessage = document.getElementById('error-message');
+
+            loginBtn.addEventListener('click', () => {
+                if (usernameInput.value === 'fortune' && passwordInput.value === 'ahmed123') {
+                    loginSection.classList.add('hidden');
+                    appSection.classList.remove('hidden');
+                } else {
+                    errorMessage.classList.remove('hidden');
+                }
+            });
+            
+            // App Logic
+            const formInputs = [
+                'buyerName', 'buyerAddress', 'buyerGstin', 'buyerUdyamNo', 'buyerUdyamType',
+                'invoiceNo', 'invoiceDate', 'placeOfSupply', 'destination'
+            ];
+
+            function updatePreview() {
+                formInputs.forEach(id => {
+                    const element = document.getElementById(id);
+                    const previewElement = document.getElementById(`preview-${id}`);
+                    if (element && previewElement) {
+                        if (id === 'invoiceDate') {
+                            if(element.value) {
+                                const date = new Date(element.value);
+                                const formattedDate = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+                                previewElement.innerText = formattedDate;
+                                
+                                const orderDate = new Date(date);
+                                orderDate.setDate(orderDate.getDate() - 1);
+                                document.getElementById('preview-orderDate').innerText = orderDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+                            } else {
+                                previewElement.innerText = '';
+                                document.getElementById('preview-orderDate').innerText = '';
+                            }
+                        } else {
+                             previewElement.innerText = element.value;
+                        }
+                    }
+                });
+                const placeOfSupplyValue = document.getElementById('placeOfSupply').value;
+                document.getElementById('preview-placeOfSupply-2').innerText = placeOfSupplyValue;
+                updateItemsAndTotals();
+            }
+
+            formInputs.forEach(id => document.getElementById(id)?.addEventListener('input', updatePreview));
+            
+            // Buyer Search Logic
+            const buyerNameInput = document.getElementById('buyerName');
+            const buyerSearchResults = document.getElementById('buyer-search-results');
+            buyerNameInput.addEventListener('input', () => {
+                const searchTerm = buyerNameInput.value.toLowerCase();
+                if (searchTerm.length < 1) {
+                    buyerSearchResults.innerHTML = '';
+                    buyerSearchResults.classList.add('hidden');
+                    return;
+                }
+                const filteredBuyers = buyers.filter(b => b.name.toLowerCase().includes(searchTerm));
+                buyerSearchResults.innerHTML = '';
+                if(filteredBuyers.length > 0) {
+                    buyerSearchResults.classList.remove('hidden');
+                    filteredBuyers.forEach(buyer => {
+                        const resultItem = document.createElement('div');
+                        resultItem.classList.add('p-2', 'hover:bg-gray-200', 'cursor-pointer');
+                        resultItem.textContent = buyer.name;
+                        resultItem.addEventListener('click', () => {
+                            document.getElementById('buyerName').value = buyer.name;
+                            document.getElementById('buyerAddress').value = buyer.address;
+                            document.getElementById('buyerGstin').value = buyer.gstin;
+                            document.getElementById('buyerUdyamNo').value = buyer.udyamNo;
+                            document.getElementById('buyerUdyamType').value = buyer.udyamType;
+                            document.getElementById('placeOfSupply').value = buyer.placeOfSupply;
+                            document.getElementById('destination').value = buyer.destination;
+                            buyerSearchResults.classList.add('hidden');
+                            updatePreview();
+                        });
+                        buyerSearchResults.appendChild(resultItem);
+                    });
+                } else {
+                     buyerSearchResults.classList.add('hidden');
+                }
+            });
+
+            // Item management
+            const itemsContainer = document.getElementById('items-container');
+            const addItemBtn = document.getElementById('add-item-btn');
+
+            function createItemRow() {
+                const itemRow = document.createElement('div');
+                itemRow.classList.add('grid', 'grid-cols-12', 'gap-2', 'p-2', 'border', 'rounded', 'items-center');
+                // MODIFICATION: Changed the item description input to a textarea
+                itemRow.innerHTML = `
+                    <div class="relative col-span-12 sm:col-span-4">
+                        <textarea placeholder="Search for a product..." class="w-full p-1 border rounded item-desc h-20"></textarea>
+                        <div class="absolute z-10 w-full bg-white border rounded mt-1 hidden search-results max-h-48 overflow-y-auto"></div>
+                    </div>
+                    <input type="text" placeholder="HSN/SAC" class="col-span-6 sm:col-span-2 p-1 border rounded item-hsn">
+                    <input type="number" placeholder="GST %" class="col-span-6 sm:col-span-1 p-1 border rounded item-gst">
+                    <input type="number" placeholder="Qty" class="col-span-6 sm:col-span-1 p-1 border rounded item-qty" value="1">
+                    <input type="number" placeholder="Rate" class="col-span-6 sm:col-span-2 p-1 border rounded item-rate">
+                    <button class="col-span-12 sm:col-span-2 bg-red-500 text-white rounded remove-item-btn p-2">Remove</button>
+                `;
+                itemsContainer.appendChild(itemRow);
+                
+                const descInput = itemRow.querySelector('.item-desc');
+                const searchResultsContainer = itemRow.querySelector('.search-results');
+
+                descInput.addEventListener('input', () => {
+                    const searchTerm = descInput.value.toLowerCase();
+                    if (searchTerm.length < 1) {
+                        searchResultsContainer.innerHTML = '';
+                        searchResultsContainer.classList.add('hidden');
+                        return;
+                    }
+
+                    const filteredProducts = products.filter(p => p.description.toLowerCase().includes(searchTerm));
+                    
+                    searchResultsContainer.innerHTML = '';
+                    if (filteredProducts.length > 0) {
+                        searchResultsContainer.classList.remove('hidden');
+                        filteredProducts.forEach(product => {
+                            const resultItem = document.createElement('div');
+                            resultItem.classList.add('p-2', 'hover:bg-gray-200', 'cursor-pointer');
+                            resultItem.textContent = product.description.split('\n')[0];
+                            resultItem.addEventListener('click', () => {
+                                itemRow.querySelector('.item-desc').value = product.description;
+                                itemRow.querySelector('.item-hsn').value = product.hsn;
+                                itemRow.querySelector('.item-gst').value = product.gst;
+                                itemRow.querySelector('.item-rate').value = product.rate;
+                                searchResultsContainer.classList.add('hidden');
+                                updateItemsAndTotals();
+                            });
+                            searchResultsContainer.appendChild(resultItem);
+                        });
+                    } else {
+                        searchResultsContainer.classList.add('hidden');
+                    }
+                });
+
+                itemRow.querySelectorAll('input, textarea').forEach(input => input.addEventListener('input', updateItemsAndTotals));
+                itemRow.querySelector('.remove-item-btn').addEventListener('click', () => {
+                    itemRow.remove();
+                    updateItemsAndTotals();
+                });
+            }
+
+            addItemBtn.addEventListener('click', () => createItemRow());
+
+            function updateItemsAndTotals() {
+                const previewItemsBody = document.getElementById('preview-items-body');
+                previewItemsBody.innerHTML = '';
+                let subtotal = 0;
+                let totalGst = 0;
+                let srNo = 1;
+
+                document.querySelectorAll('#items-container .grid').forEach(itemRow => {
+                    const desc = itemRow.querySelector('.item-desc').value;
+                    const hsn = itemRow.querySelector('.item-hsn').value;
+                    const gstRate = parseFloat(itemRow.querySelector('.item-gst').value) || 0;
+                    const qty = parseFloat(itemRow.querySelector('.item-qty').value) || 0;
+                    const rate = parseFloat(itemRow.querySelector('.item-rate').value) || 0;
+                    const amount = qty * rate;
+
+                    if (desc) {
+                        const previewRow = document.createElement('tr');
+                        previewRow.classList.add('border-b-2', 'border-black');
+                        previewRow.innerHTML = `
+                            <td class="p-1 border-black border-r-2 align-top">${srNo++}</td>
+                            <td class="p-1 border-black border-r-2 whitespace-pre-line">${desc}</td>
+                            <td class="p-1 border-black border-r-2 align-top">${hsn}</td>
+                            <td class="p-1 text-center border-black border-r-2 align-top">${gstRate}%</td>
+                            <td class="p-1 text-center border-black border-r-2 align-top">${qty} Nos.</td>
+                            <td class="p-1 text-right border-black border-r-2 align-top">${rate.toFixed(2)}</td>
+                            <td class="p-1 text-right align-top">${amount.toFixed(2)}</td>
+                        `;
+                        previewItemsBody.appendChild(previewRow);
+                        
+                        subtotal += amount;
+                        totalGst += amount * (gstRate / 100);
+                    }
+                });
+                
+                const total = subtotal + totalGst;
+                const roundedTotal = Math.round(total);
+                const roundOff = roundedTotal - total;
+
+                document.getElementById('preview-subtotal').innerText = subtotal.toFixed(2);
+                document.getElementById('preview-gst').innerText = totalGst.toFixed(2);
+                document.getElementById('preview-roundoff').innerText = roundOff.toFixed(2);
+                document.getElementById('preview-total').innerText = roundedTotal.toFixed(2);
+                document.getElementById('amount-in-words').innerText = numberToWords(roundedTotal) + ' Only';
+            }
+            
+            // PDF Generation with Margins
+            document.getElementById('download-pdf-btn').addEventListener('click', () => {
+                const invoice = document.getElementById('invoice-preview');
+                
+                html2canvas(invoice, {
+                    scale: 3, 
+                    useCORS: true 
+                }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const { jsPDF } = window.jspdf;
+                    
+                    // MODIFICATION: Logic to reduce margins and fit content to the page
+                    const pdf = new jsPDF('p', 'mm', 'a4');
+                    const page_width = pdf.internal.pageSize.getWidth();
+                    const page_height = pdf.internal.pageSize.getHeight();
+
+                    const canvas_width = canvas.width;
+                    const canvas_height = canvas.height;
+
+                    // calculate the aspect ratio
+                    const ratio = canvas_width / canvas_height;
+
+                    // Fit to width
+                    let pdf_width = page_width;
+                    let pdf_height = pdf_width / ratio;
+
+                    // Check if it fits in height, if not, fit to height
+                    if (pdf_height > page_height) {
+                        pdf_height = page_height;
+                        pdf_width = pdf_height * ratio;
+                    }
+
+                    // Center the image
+                    const x = (page_width - pdf_width) / 2;
+                    const y = (page_height - pdf_height) / 2;
+
+                    pdf.addImage(imgData, 'PNG', x, y, pdf_width, pdf_height);
+                    pdf.save(`Invoice-${document.getElementById('invoiceNo').value}.pdf`);
+                });
+            });
+
+            // Clear Form Logic
+            const clearFormBtn = document.getElementById('clear-form-btn');
+            clearFormBtn.addEventListener('click', () => {
+                const fieldsToClear = [
+                    'buyerName', 'buyerAddress', 'buyerGstin', 'buyerUdyamNo', 'buyerUdyamType',
+                    'invoiceNo', 'invoiceDate', 'placeOfSupply', 'destination'
+                ];
+                fieldsToClear.forEach(id => {
+                    document.getElementById(id).value = '';
+                });
+                document.getElementById('items-container').innerHTML = '';
+                createItemRow();
+                updatePreview();
+            });
+
+            // Initial population
+            createItemRow();
+            updatePreview();
+        });
+
+        // Function to convert number to words
+        function numberToWords(num) {
+            const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+            const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+            
+            if ((num = num.toString()).length > 9) return 'overflow';
+            const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
+            if (!n) return '';
+            let str = '';
+            str += (n[1] != 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + ' Crore ' : '';
+            str += (n[2] != 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + ' Lakh ' : '';
+            str += (n[3] != 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + ' Thousand ' : '';
+            str += (n[4] != 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + ' Hundred ' : '';
+            str += (n[5] != 0) ? ((str != '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) : '';
+            return 'Rupees ' + str.trim();
+        }
+    </script>
+</body>
+</html>
